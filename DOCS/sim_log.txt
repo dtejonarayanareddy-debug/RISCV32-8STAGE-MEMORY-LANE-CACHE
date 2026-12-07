@@ -1,0 +1,54 @@
+
+================ PART A : 8-stage pipeline correctness (directed hazard test T0) ================
+T0  lane=1 L2=2048B | PASS | cyc=   1040 instr=    99 CPI=10.51 | L1C hit= 38.5% L1N h/m=2/2 L2 h/m=28/5 L3 h/m=52/4 DRAM=32
+T0  lane=0 L2=2048B | PASS | cyc=   1066 instr=    99 CPI=10.77 | L1C hit= 35.3% L1N h/m=0/0 L2 h/m=27/6 L3 h/m=60/4 DRAM=32
+R1  lane=1 L2=4096B | PASS | cyc=   1977 instr=   441 CPI= 4.48 | L1C hit= 74.3% L1N h/m=0/0 L2 h/m=89/8 L3 h/m=56/8 DRAM=64
+R2  lane=1 L2=4096B | PASS | cyc=   2012 instr=   443 CPI= 4.54 | L1C hit= 77.5% L1N h/m=0/0 L2 h/m=93/8 L3 h/m=56/8 DRAM=64
+R3  lane=0 L2=4096B | PASS | cyc=   2027 instr=   453 CPI= 4.47 | L1C hit= 78.2% L1N h/m=0/0 L2 h/m=87/8 L3 h/m=56/8 DRAM=64
+  Part A summary: directed T0 (lane on/off) + 3 random hazard programs (~400 instr each) vs golden ISS : ALL PASS
+  pipeline events (T0, lane on): retired=99 load-use bubbles=1 taken-branch flushes=14 memory-wait cycles=877
+
+================ PART B : memory lane + task-adjustable L2 ================
+-- Task N : neural matrix-vector (weights in neural window, activations in core region)
+N   lane=0 L2=4096B | PASS | cyc=  38430 instr=  8331 CPI= 4.61 | L1C hit= 86.0% L1N h/m=0/0 L2 h/m=969/139 L3 h/m=973/139 DRAM=1112
+N   lane=1 L2=4096B | PASS | cyc=  38302 instr=  8331 CPI= 4.60 | L1C hit= 96.8% L1N h/m=896/128 L2 h/m=969/139 L3 h/m=973/139 DRAM=1112
+N   lane=1 L2=2048B | PASS | cyc=  38326 instr=  8331 CPI= 4.60 | L1C hit= 96.8% L1N h/m=896/128 L2 h/m=969/139 L3 h/m=981/139 DRAM=1112
+N   lane=1 L2=1024B | PASS | cyc=  38326 instr=  8331 CPI= 4.60 | L1C hit= 96.8% L1N h/m=896/128 L2 h/m=969/139 L3 h/m=981/139 DRAM=1112
+N   lane=1 L2= 512B | PASS | cyc=  38326 instr=  8331 CPI= 4.60 | L1C hit= 96.8% L1N h/m=896/128 L2 h/m=969/139 L3 h/m=981/139 DRAM=1112
+-- Task G : general-purpose sweep (2 KB read-modify-write working set, 8 passes)
+G   lane=1 L2=4096B | PASS | cyc=  92104 instr= 28713 CPI= 3.21 | L1C hit= 87.5% L1N h/m=0/0 L2 h/m=8131/65 L3 h/m=455/65 DRAM=520
+G   lane=1 L2=2048B | PASS | cyc=  92104 instr= 28713 CPI= 3.21 | L1C hit= 87.5% L1N h/m=0/0 L2 h/m=8131/65 L3 h/m=455/65 DRAM=520
+G   lane=1 L2=1024B | PASS | cyc= 114824 instr= 28713 CPI= 4.00 | L1C hit= 87.5% L1N h/m=0/0 L2 h/m=7683/513 L3 h/m=7879/65 DRAM=520
+G   lane=1 L2= 512B | PASS | cyc= 115208 instr= 28713 CPI= 4.01 | L1C hit= 87.5% L1N h/m=0/0 L2 h/m=7683/513 L3 h/m=8007/65 DRAM=520
+-- Resize cost: 2 KB of dirty data in L2, then shrink L2 to 512 B (F1) versus no resize (F0)
+F0  lane=1 L2=4096B | PASS | cyc=  14982 instr=  2051 CPI= 7.30 | L1C hit=  0.0% L1N h/m=0/0 L2 h/m=448/64 L3 h/m=448/64 DRAM=512
+F1  lane=1 L2= 512B | PASS | cyc=  16589 instr=  2054 CPI= 8.08 | L1C hit=  0.0% L1N h/m=0/0 L2 h/m=448/64 L3 h/m=960/64 DRAM=512
+   resize overhead = 1607 cycles (write back dirty L2 lines + invalidate)
+
+================ RESULTS TABLE (energy in relative units, ASSUMED coefficients) ================
+run                         cycles   E_total  E_onchip  onchip/base  L2miss  DRAM-xfers  corehit%
+N   BASE shared lane, L2 4KB    38430    80471    24871     1.000       139      1112     86.0
+N   lane, L2 4KB              38302    78678    23078     0.928       139      1112     96.8
+N   lane, L2 2KB              38326    75803    20203     0.812       139      1112     96.8
+N   lane, L2 1KB              38326    74056    18456     0.742       139      1112     96.8
+N   lane, L2 512B             38326    72980    17380     0.699       139      1112     96.8
+G   lane, L2 4KB              92104    84068    58068     1.000        65       520     87.5
+G   lane, L2 2KB              92104    75240    49240     0.848        65       520     87.5
+G   lane, L2 1KB             114824   103203    77203     1.330       513       520     87.5
+G   lane, L2 512B            115208    97703    71703     1.235       513       520     87.5
+
+Pipeline cycle breakdown (task N, lane, L2 4KB): total=38302 = retired 8331 + memory-wait 24848 + load-use 1024 + branch-flush 1023 x4 + fill/other 7
+Policy result : Task N -> L2 512 B   |   Task G -> L2 2048 B   (smallest energy within 5% of best cycles)
+
+================ PART C : constraint check ================
+C1 functional  : all runs match the golden ISS ................ PASS
+C2 power       : N on-chip energy  69.9% of baseline (target <= 85%) ... PASS   [incl. DRAM:  90.7%]
+   G on-chip energy  84.8% of full-L2 run (informational: must not exceed 100%)
+C3 timing(cyc) : adaptive cycles within 5% of full-L2 cycles (N: 38326 vs 38302, G: 92104 vs 92104) ... PASS
+C4 isolation   : core L1 hit rate with lane =  96.8% vs shared lane =  86.0% (target >= 95%) ... PASS
+   resize overhead with a dirty 2 KB L2: 1607 cycles (included only where a program resizes mid-run)
+C5 clock       : Fmax >= target and WNS >= 0  -> NOT measurable in simulation (needs synthesis + SDC)
+
+DONE (results.csv written)
+
+tb/tb_soc.sv:162: $finish called at 6457865000 (1ps)
